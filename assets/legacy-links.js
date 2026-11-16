@@ -1,0 +1,1 @@
+(()=>{const routes={research:'research.html',projects:'projects.html',faculty:'people.html',students:'students.html',events:'events.html',engage:'engage.html',vision:'about.html'};const key=location.hash.slice(1);if(routes[key])location.replace(routes[key]+location.hash);})();

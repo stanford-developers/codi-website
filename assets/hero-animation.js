@@ -7,6 +7,7 @@
   if (!ctx) return;
   const wrapper=document.getElementById('hero-motion');
   const toggle=document.getElementById('hero-motion-toggle');
+  const pause=document.getElementById('hero-motion-pause'),status=document.getElementById('hero-motion-status');
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const DURATION=30;
   const DRIFT_DURATION=5.8;
@@ -19,7 +20,7 @@
     seed: id * 2.399963229728653
   }));
   let elapsed = 0;
-  let playing = !reducedMotion.matches;
+  let playing = false;
   let previousTime = null;
   let request = 0;
   let width = 1;
@@ -75,25 +76,31 @@
   function frame(time){
     request=0;
     if(!playing||document.hidden||!inView)return;
-    if(previousTime!==null)elapsed=(elapsed+Math.min((time-previousTime)/1000,0.08))%DURATION;
-    previousTime=time;draw();request=requestAnimationFrame(frame);
+    if(previousTime!==null)elapsed=Math.min(DURATION,elapsed+Math.min((time-previousTime)/1000,0.08));
+    previousTime=time;draw();if(elapsed>=DURATION){playing=false;schedule();return;}request=requestAnimationFrame(frame);
   }
   function schedule(){
     if(request)cancelAnimationFrame(request);
     request=0;previousTime=null;
-    toggle.textContent=playing?'Pause animation':'Play animation';
+    wrapper.dataset.running=String(playing);wrapper.dataset.phase=(elapsed/DURATION).toFixed(4);
+    toggle.setAttribute('aria-label',reducedMotion.matches?'CoDI coordination · reduced motion enabled':playing?'Coordination animation running · Escape or pause control to stop':'Animate CoDI coordination');toggle.disabled=reducedMotion.matches;pause.hidden=!playing;
+    status.textContent=reducedMotion.matches?'Reduced motion enabled.':playing?'Animating one cycle. Escape to pause.':elapsed>=DURATION?'Complete. Activate to repeat.':elapsed>0?'Paused. Activate the illustration to continue.':'';
     if(playing&&!document.hidden&&inView)request=requestAnimationFrame(frame);
   }
-  toggle.addEventListener('click',()=>{playing=!playing;schedule();});
+  function activate(){if(reducedMotion.matches||playing)return;document.dispatchEvent(new Event('codi:pause-motion'));if(elapsed>=DURATION)elapsed=0;inView=true;playing=true;schedule();}
+  toggle.addEventListener('click',activate);
+  wrapper.querySelector('.motion-stage').addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')activate();});
+  pause.addEventListener('click',()=>{playing=false;schedule();toggle.focus({preventScroll:true});});
+  document.addEventListener('codi:pause-motion',()=>{playing=false;schedule();});
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && playing){playing=false;schedule();}
   });
-  document.addEventListener('visibilitychange',schedule);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)playing=false;schedule();});
   reducedMotion.addEventListener('change',event=>{
-    if(event.matches){playing=false;elapsed=0;draw();schedule();}
+    if(event.matches){playing=false;elapsed=0;draw();}schedule();
   });
   canvas.hidden=false;toggle.hidden=false;wrapper.classList.add('ready');
   new ResizeObserver(resize).observe(canvas);
-  new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;schedule();},{threshold:0}).observe(canvas);
+  new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;if(!inView)playing=false;schedule();},{threshold:0}).observe(canvas);
   resize();schedule();
 })();
